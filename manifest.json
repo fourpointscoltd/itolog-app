@@ -1,0 +1,16 @@
+{
+  "name": "itoLog - ナレッジ入力",
+  "short_name": "itoLog",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "description": "糸原裕の知識ベースを育てるための質問・音声メモアプリ",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23111' width='100' height='100' rx='20'/><text y='68' x='50' text-anchor='middle' font-size='50'>📋</text></svg>",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

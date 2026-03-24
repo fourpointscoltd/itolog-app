@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="itoLog">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23111' width='100' height='100' rx='20'/><text y='68' x='50' text-anchor='middle' font-size='50'>📋</text></svg>">
+<meta name="theme-color" content="#111111">
+<title>itoLog</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root {
+  --bg: #111; --surface: #1a1a1a; --surface2: #242424;
+  --border: #333; --text: #e5e5e5; --text-dim: #888;
+  --accent: #4f9cf7; --red: #e54545; --green: #45b065; --orange: #e5a545;
+  --radius: 14px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, 'Hiragino Sans', sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100dvh;
+  padding-top: var(--safe-top);
+  padding-bottom: calc(var(--safe-bottom) + 70px);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== Bottom Nav ===== */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(17,17,17,0.92);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  display: flex; z-index: 100;
+  padding-bottom: var(--safe-bottom);
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 10px 0 6px; gap: 2px;
+  color: var(--text-dim); font-size: 10px; font-weight: 500;
+  cursor: pointer; transition: color 0.2s;
+  border: none; background: none;
+}
+.nav-item.active { color: var(--accent); }
+.nav-icon { font-size: 22px; }
+
+/* ===== Header ===== */
+.page-header {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(17,17,17,0.85);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.page-header h1 { font-size: 22px; font-weight: 700; }
+.page-header .sub { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+/* ===== Page containers ===== */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ===== VOICE PAGE ===== */
+.voice-main {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 40px 20px;
+  min-height: calc(100dvh - 200px);
+}
+.voice-btn {
+  width: 140px; height: 140px; border-radius: 70px;
+  border: 3px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 56px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 0.2s;
+  margin-bottom: 20px;
+}
+.voice-btn:active { transform: scale(0.95); }
+.voice-btn.recording {
+  border-color: var(--red);
+  background: rgba(229,69,69,0.15);
+  color: var(--red);
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(229,69,69,0.3); }
+  50% { box-shadow: 0 0 0 20px rgba(229,69,69,0); }
+}
+.voice-status {
+  font-size: 14px; color: var(--text-dim);
+  text-align: center; margin-bottom: 8px;
+}
+.voice-timer {
+  font-size: 42px; font-weight: 200;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim); margin-bottom: 24px;
+}
+.voice-timer.rec { color: var(--red); }
+
+/* Tags */
+.tag-row {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  justify-content: center; margin-bottom: 16px;
+  padding: 0 10px;
+}
+.tag {
+  padding: 6px 14px; border-radius: 16px;
+  font-size: 13px; font-weight: 500;
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text-dim); cursor: pointer;
+  transition: all 0.15s;
+}
+.tag.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Text supplement */
+.voice-text-area {
+  width: 100%; max-width: 400px; margin-top: 12px;
+}
+.voice-text-area textarea {
+  width: 100%; background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px; color: var(--text); font-size: 14px;
+  font-family: inherit; resize: none; min-height: 44px;
+}
+.voice-text-area textarea:focus { outline: none; border-color: var(--accent); }
+.voice-text-area textarea::placeholder { color: #555; }
+
+/* History */
+.voice-history {
+  width: 100%; max-width: 480px; margin-top: 32px;
+  padding: 0 10px;
+}
+.voice-history h3 {
+  font-size: 13px; color: var(--text-dim);
+  font-weight: 600; margin-bottom: 12px;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.voice-entry {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px; margin-bottom: 8px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.voice-entry .ve-icon { font-size: 20px; flex-shrink: 0; }
+.voice-entry .ve-body { flex: 1; min-width: 0; }
+.voice-entry .ve-tag { font-size: 12px; color: var(--accent); font-weight: 600; }
+.voice-entry .ve-text { font-size: 13px; color: var(--text-dim); margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.voice-entry .ve-time { font-size: 11px; color: #555; flex-shrink: 0; }
+
+/* ===== QUESTIONS PAGE ===== */
+.q-tabs {
+  display: flex; gap: 6px; padding: 12px 20px;
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.q-tabs::-webkit-scrollbar { display: none; }
+.q-tab {
+  flex-shrink: 0; padding: 7px 14px; border-radius: 18px;
+  font-size: 12px; font-weight: 500;
+  background: var(--surface); color: var(--text-dim);
+  border: 1px solid var(--border); cursor: pointer;
+  transition: all 0.2s; white-space: nowrap;
+}
+.q-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.q-badge {
+  display: inline-block; min-width: 16px; height: 16px;
+  line-height: 16px; text-align: center; border-radius: 8px;
+  font-size: 10px; font-weight: 700;
+  background: var(--orange); color: #fff; margin-left: 4px;
+}
+.q-tab.active .q-badge { background: rgba(255,255,255,0.3); }
+
+.cards { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; }
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px; transition: all 0.2s;
+}
+.card.answered { opacity: 0.5; border-color: var(--green); }
+.card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+.card-q { font-size: 14px; font-weight: 600; line-height: 1.5; flex: 1; }
+.card-pri {
+  font-size: 10px; font-weight: 700; padding: 2px 7px;
+  border-radius: 6px; flex-shrink: 0; margin-left: 8px;
+}
+.pri-high { background: rgba(229,69,69,0.15); color: var(--red); }
+.pri-mid { background: rgba(229,165,69,0.15); color: var(--orange); }
+.pri-low { background: rgba(79,156,247,0.15); color: var(--accent); }
+.card-ctx {
+  font-size: 11px; color: var(--text-dim); line-height: 1.5;
+  padding: 6px 8px; background: var(--surface2);
+  border-radius: 8px; margin-bottom: 10px;
+}
+.card-input {
+  width: 100%; background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px; color: var(--text); font-size: 13px;
+  font-family: inherit; resize: vertical; min-height: 40px;
+}
+.card-input:focus { outline: none; border-color: var(--accent); }
+.card-input::placeholder { color: #555; }
+.card-actions { display: flex; gap: 8px; margin-top: 8px; }
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 9px 14px; border-radius: 10px; font-size: 12px;
+  font-weight: 600; border: none; cursor: pointer;
+  font-family: inherit; transition: all 0.15s;
+}
+.btn:active { transform: scale(0.96); }
+.btn-send { background: var(--accent); color: #fff; flex: 1; }
+.btn-send:disabled { background: var(--surface2); color: #555; }
+.btn-mic2 {
+  width: 40px; height: 40px; border-radius: 20px; padding: 0;
+  background: var(--surface2); color: var(--text-dim);
+  border: 1px solid var(--border); font-size: 16px;
+}
+.btn-mic2.recording { background: var(--red); color: #fff; border-color: var(--red); animation: pulse 1.5s infinite; }
+.card-answer {
+  margin-top: 8px; padding: 8px 10px;
+  background: rgba(69,176,101,0.1); border: 1px solid rgba(69,176,101,0.15);
+  border-radius: 8px; font-size: 12px; line-height: 1.5;
+}
+.card-answer .ans-type { font-size: 10px; color: var(--green); font-weight: 600; margin-bottom: 3px; }
+.rec-info { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--red); padding: 4px 0; }
+.rec-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: blink 1s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ===== SETTINGS PAGE ===== */
+.settings-section {
+  padding: 20px;
+}
+.settings-section h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+.setting-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); margin-bottom: 8px;
+}
+.setting-label { font-size: 13px; }
+.setting-value { font-size: 13px; color: var(--accent); font-weight: 600; }
+.setting-btn {
+  padding: 10px 16px; background: var(--accent); color: #fff;
+  border: none; border-radius: 10px; font-size: 13px;
+  font-weight: 600; cursor: pointer; width: 100%; margin-top: 12px;
+  font-family: inherit;
+}
+.setting-btn.danger { background: var(--red); }
+.setting-btn:active { transform: scale(0.98); }
+.gas-input {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px; color: var(--text);
+  font-size: 13px; font-family: inherit; margin-top: 8px;
+}
+.gas-input:focus { outline: none; border-color: var(--accent); }
+.gas-input::placeholder { color: #555; }
+.status-indicator { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; }
+.status-dot.online { background: var(--green); }
+.status-dot.offline { background: var(--red); }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: calc(var(--safe-bottom) + 80px);
+  left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--green); color: #fff;
+  padding: 10px 20px; border-radius: 20px;
+  font-size: 13px; font-weight: 600;
+  opacity: 0; transition: all 0.3s; z-index: 400;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f5f5f5; --surface: #fff; --surface2: #f0f0f0;
+    --border: #e0e0e0; --text: #222; --text-dim: #888;
+  }
+  .bottom-nav, .page-header { background: rgba(245,245,245,0.9); }
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== PAGE 1: VOICE ==================== -->
+<div class="page active" id="page-voice">
+  <div class="page-header">
+    <h1>🎙 つぶやき</h1>
+    <div class="sub">思いついたことを音声 or テキストで記録</div>
+  </div>
+  <div class="voice-main">
+    <div class="voice-status" id="voice-status">タップして録音開始</div>
+    <div class="voice-timer" id="voice-timer">00:00</div>
+    <button class="voice-btn" id="voice-btn" onclick="toggleVoice()">🎙</button>
+
+    <div class="tag-row" id="voice-tags"></div>
+
+    <div class="voice-text-area">
+      <textarea id="voice-text" rows="2" placeholder="テキストメモ（音声なしでもOK）"></textarea>
+    </div>
+    <div style="margin-top:12px;width:100%;max-width:400px">
+      <button class="btn btn-send" style="width:100%;padding:12px" onclick="saveVoiceMemo()" id="voice-save-btn">保存</button>
+    </div>
+
+    <div class="voice-history" id="voice-history"></div>
+  </div>
+</div>
+
+<!-- ==================== PAGE 2: QUESTIONS ==================== -->
+<div class="page" id="page-questions">
+  <div class="page-header">
+    <h1>📋 質問回答</h1>
+    <div class="sub">ナレッジベースの隙間を埋める</div>
+  </div>
+  <div class="q-tabs" id="q-tabs"></div>
+  <div class="cards" id="q-cards"></div>
+</div>
+
+<!-- ==================== PAGE 3: SETTINGS ==================== -->
+<div class="page" id="page-settings">
+  <div class="page-header">
+    <h1>⚙️ 設定</h1>
+    <div class="sub">データ同期と管理</div>
+  </div>
+  <div class="settings-section">
+    <h3>Google Apps Script 連携</h3>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">
+      GASのWeb App URLを設定すると、データがGoogle Sheets/Driveに自動送信されます
+    </div>
+    <input class="gas-input" id="gas-url" placeholder="https://script.google.com/macros/s/xxxxx/exec"
+      value="https://script.google.com/macros/s/AKfycbw52itXdWGxQyNXobHVUCabbI7IXYXIgPfnhXGBEs7JDUqjDOTArE_4ChhJVCbnZwUw/exec">
+    <button class="setting-btn" onclick="saveGasUrl()">URLを保存</button>
+    <div class="status-indicator" id="gas-status">
+      <div class="status-dot offline"></div>
+      <span>未接続</span>
+    </div>
+
+    <h3 style="margin-top:24px">データ統計</h3>
+    <div class="setting-row">
+      <div class="setting-label">テキスト回答</div>
+      <div class="setting-value" id="stats-text">0件</div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">音声メモ</div>
+      <div class="setting-value" id="stats-audio">0件</div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">未同期</div>
+      <div class="setting-value" id="stats-unsynced">0件</div>
+    </div>
+
+    <h3 style="margin-top:24px">手動同期</h3>
+    <button class="setting-btn" onclick="syncAll()">今すぐ同期</button>
+
+    <h3 style="margin-top:24px">データエクスポート</h3>
+    <button class="setting-btn" onclick="downloadExport()" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">
+      JSONでダウンロード
+    </button>
+
+    <h3 style="margin-top:24px">データ管理</h3>
+    <button class="setting-btn danger" onclick="clearAllData()">全データ削除</button>
+  </div>
+</div>
+
+<!-- ===== Bottom Nav ===== -->
+<div class="bottom-nav">
+  <button class="nav-item active" onclick="showPage('voice')" id="nav-voice">
+    <div class="nav-icon">🎙</div>つぶやき
+  </button>
+  <button class="nav-item" onclick="showPage('questions')" id="nav-questions">
+    <div class="nav-icon">📋</div>質問回答
+  </button>
+  <button class="nav-item" onclick="showPage('settings')" id="nav-settings">
+    <div class="nav-icon">⚙️</div>設定
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// Config
+// ============================================================
+const VOICE_TAGS = [
+  "💡 アイデア", "📊 Grid Battery", "🌏 GlobalExit", "🏠 東京下町",
+  "👥 人について", "💰 お金", "📝 日記", "🧠 学び", "🔥 その他"
+];
+
+const QUESTIONS = [
+  // --- Project ---
+  { id:"weekly-progress", category:"📊 Project", question:"今週の最大の進捗と、一番のブロッカーは？",
+    context:"projects_active.md更新用", priority:"high", frequency:"weekly" },
+  { id:"grid-first-deal", category:"📊 Project", question:"Grid Battery: 1件目の候補は絞った？",
+    context:"S/A案件89件から事前相談に出す1件目", priority:"high", frequency:"weekly" },
+  { id:"globalexit-status", category:"📊 Project", question:"GlobalExit Capital: 今の進捗は？",
+    context:"4月ローンチ予定。スケジュールと集客の確認", priority:"high", frequency:"weekly" },
+  { id:"dtp-org", category:"📊 Project", question:"東京下町不動産の組織状況は？",
+    context:"社長が全役職者をなしに→その後", priority:"mid", frequency:"monthly" },
+  { id:"gift-takken", category:"📊 Project", question:"GiFT宅建業免許取得のタイムラインは？",
+    context:"D-054でGiFT不動産会社化を決定", priority:"mid", frequency:"once" },
+  { id:"tagama", category:"📊 Project", question:"田釜の越境EC、動きある？",
+    context:"中長期案件。ショップラインとの話", priority:"low", frequency:"monthly" },
+
+  // --- Network ---
+  { id:"today-people", category:"👥 Network", question:"最近誰と話した？何について？",
+    context:"新しい人物がいれば追加", priority:"high", frequency:"daily" },
+  { id:"yoneyama", category:"👥 Network", question:"米山さんの詳細（経緯・拠点・協業）",
+    context:"4/1設立予定。Grid Battery仲介候補", priority:"high", frequency:"once" },
+  { id:"kimura", category:"👥 Network", question:"木村さんとの現在の関係は？",
+    context:"距離調整後の状況", priority:"mid", frequency:"monthly" },
+  { id:"niimi", category:"👥 Network", question:"新美さんと話した？GK-TKの相談は？",
+    context:"雑談ベースで連絡すべきステータス", priority:"mid", frequency:"once" },
+  { id:"okada", category:"👥 Network", question:"岡田さんの電力人脈、活用予定は？",
+    context:"東電出身のGiFT出資者", priority:"mid", frequency:"once" },
+  { id:"ioroi", category:"👥 Network", question:"五百藏さんとの役割分担の変化は？",
+    context:"GiFT CEO/副社長の分担", priority:"mid", frequency:"monthly" },
+  { id:"miyano", category:"👥 Network", question:"宮野社長への確認事項、進んだ？",
+    context:"EPC外注先・ファンドへの関心", priority:"mid", frequency:"once" },
+  { id:"new-person", category:"👥 Network", question:"最近新しく知り合った人は？",
+    context:"名前・肩書き・経緯・印象", priority:"low", frequency:"weekly" },
+
+  // --- Finance ---
+  { id:"monthly-rev", category:"💰 Finance", question:"今月の売上着地と来月のパイプラインは？",
+    context:"finance.md月次更新", priority:"high", frequency:"monthly" },
+  { id:"grid-budget", category:"💰 Finance", question:"Grid Battery初期投資の予算は？",
+    context:"事前相談費・交通費の上限", priority:"mid", frequency:"once" },
+  { id:"spending", category:"💰 Finance", question:"今月の大きな出費や投資判断は？",
+    context:"SaaS契約、外注費、設備投資", priority:"low", frequency:"monthly" },
+
+  // --- Time ---
+  { id:"time-alloc", category:"⏱ Time", question:"今週の時間配分は？（プロジェクト別）",
+    context:"skills.md時間配分が未記入", priority:"high", frequency:"weekly" },
+  { id:"daily-hours", category:"⏱ Time", question:"最近の1日の稼働パターンは？",
+    context:"北京からの時差・通信環境", priority:"mid", frequency:"monthly" },
+  { id:"time-waste", category:"⏱ Time", question:"今週、時間を無駄にしたことは？",
+    context:"やめるべきこと、委任すべきこと", priority:"low", frequency:"weekly" },
+
+  // --- Decision ---
+  { id:"decision", category:"🧠 Decision", question:"最近なにか意思決定した？",
+    context:"decisions.mdに追記。何を・なぜ・他の選択肢", priority:"high", frequency:"daily" },
+  { id:"learning", category:"🧠 Decision", question:"最近の学び・気づき・失敗は？",
+    context:"lessons_learned.md追記用", priority:"mid", frequency:"daily" },
+  { id:"idea", category:"🧠 Decision", question:"思いついたアイデアや構想は？",
+    context:"ビジネスアイデア、改善案、新概念", priority:"mid", frequency:"daily" },
+  { id:"regret", category:"🧠 Decision", question:"「やめておけばよかった」と思ったことは？",
+    context:"弱み「やめる判断が遅い」に関連", priority:"low", frequency:"weekly" },
+
+  // --- Life ---
+  { id:"recent-fun", category:"🌏 Life", question:"ここ最近で面白かったこと・楽しかったことは？",
+    context:"仕事以外の豊かさの記録", priority:"mid", frequency:"weekly" },
+  { id:"read-watch", category:"🌏 Life", question:"最近読んだ/見た/聴いたもので印象的なのは？",
+    context:"本・動画・ポッドキャスト", priority:"low", frequency:"weekly" },
+  { id:"beijing", category:"🌏 Life", question:"北京で新しい発見は？",
+    context:"場所・食べ物・文化。ブログネタにも", priority:"low", frequency:"weekly" },
+  { id:"chinese", category:"🌏 Life", question:"中国語の学習どう？使えた場面は？",
+    context:"skills.md言語スキル更新", priority:"low", frequency:"monthly" },
+  { id:"health", category:"🌏 Life", question:"体調はどう？睡眠・運動・食事",
+    context:"稼働・集中力への影響", priority:"low", frequency:"weekly" },
+  { id:"wife", category:"🌏 Life", question:"妻の仕事の状況は？駐在期間の見通し",
+    context:"帰国時期は事業計画に直結", priority:"low", frequency:"quarterly" },
+  { id:"random", category:"🌏 Life", question:"今、頭の中にあるけど誰にも言ってないことは？",
+    context:"ライフログの真骨頂。言語化されていない思考", priority:"low", frequency:"daily" },
+
+  // --- Vision ---
+  { id:"grad-school", category:"🔭 Vision", question:"大学院研究の具体像は？",
+    context:"テーマ・時期・対象校", priority:"low", frequency:"quarterly" },
+  { id:"exit", category:"🔭 Vision", question:"GiFTの出口戦略は？",
+    context:"売却？持ち続ける？", priority:"low", frequency:"quarterly" },
+  { id:"5year", category:"🔭 Vision", question:"5年後の理想の1日は？",
+    context:"どこで何をして誰と過ごすか", priority:"low", frequency:"quarterly" },
+  { id:"excites", category:"🔭 Vision", question:"今一番ワクワクしていることは？",
+    context:"モチベーションの源泉", priority:"low", frequency:"monthly" },
+];
+
+// ============================================================
+// State
+// ============================================================
+let db = null;
+let activePage = "voice";
+let activeQCategory = "all";
+let selectedVoiceTag = VOICE_TAGS[0];
+let voiceRecorder = null;
+let voiceChunks = [];
+let voiceRecStartTime = null;
+let voiceTimerInterval = null;
+let voiceHasAudio = false;
+
+// Per-card recording
+let cardRecorder = null;
+let cardChunks = [];
+let cardRecId = null;
+let cardRecStart = null;
+let cardTimerInterval = null;
+
+// ============================================================
+// IndexedDB
+// ============================================================
+function initDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("itoLogDB", 3);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains("responses")) {
+        const s = d.createObjectStore("responses", { keyPath: "id" });
+        s.createIndex("questionId", "questionId");
+        s.createIndex("timestamp", "timestamp");
+        s.createIndex("synced", "synced");
+      }
+    };
+    req.onsuccess = (e) => { db = e.target.result; resolve(); };
+    req.onerror = reject;
+  });
+}
+
+function dbAdd(entry) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("responses", "readwrite");
+    tx.objectStore("responses").add(entry);
+    tx.oncomplete = () => resolve(entry);
+    tx.onerror = reject;
+  });
+}
+
+function dbGetAll() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("responses", "readonly");
+    const req = tx.objectStore("responses").getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = reject;
+  });
+}
+
+function dbClear() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("responses", "readwrite");
+    tx.objectStore("responses").clear();
+    tx.oncomplete = resolve;
+    tx.onerror = reject;
+  });
+}
+
+function dbMarkSynced(id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("responses", "readwrite");
+    const store = tx.objectStore("responses");
+    const req = store.get(id);
+    req.onsuccess = () => {
+      const item = req.result;
+      if (item) { item.synced = true; store.put(item); }
+    };
+    tx.oncomplete = resolve;
+    tx.onerror = reject;
+  });
+}
+
+// ============================================================
+// GAS sync
+// ============================================================
+function getGasUrl() { return localStorage.getItem("gasUrl") || ""; }
+function saveGasUrl() {
+  const url = document.getElementById("gas-url").value.trim();
+  localStorage.setItem("gasUrl", url);
+  showToast("GAS URLを保存しました");
+  updateGasStatus();
+}
+
+function updateGasStatus() {
+  const url = getGasUrl();
+  const el = document.getElementById("gas-status");
+  if (url) {
+    el.innerHTML = '<div class="status-dot online"></div><span>設定済み</span>';
+  } else {
+    el.innerHTML = '<div class="status-dot offline"></div><span>未接続</span>';
+  }
+}
+
+async function syncToGas(entry) {
+  const url = getGasUrl();
+  if (!url) return false;
+  try {
+    const payload = {
+      id: entry.id,
+      questionId: entry.questionId,
+      type: entry.type,
+      timestamp: entry.timestamp,
+      tag: entry.tag || "",
+      // テキストはそのまま、音声はサイズだけ
+      text: entry.type === "text" ? entry.data : "",
+      audioBase64: entry.type === "audio" ? entry.data : "",
+    };
+    await fetch(url, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    await dbMarkSynced(entry.id);
+    return true;
+  } catch (e) {
+    console.error("Sync failed:", e);
+    return false;
+  }
+}
+
+async function syncAll() {
+  const all = await dbGetAll();
+  const unsynced = all.filter(r => !r.synced);
+  if (!unsynced.length) { showToast("同期するデータがありません"); return; }
+  let ok = 0;
+  for (const entry of unsynced) {
+    if (await syncToGas(entry)) ok++;
+  }
+  showToast(`${ok}/${unsynced.length}件を同期しました`);
+  updateStats();
+}
+
+// ============================================================
+// Navigation
+// ============================================================
+function showPage(page) {
+  activePage = page;
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+  document.getElementById(`page-${page}`).classList.add("active");
+  document.getElementById(`nav-${page}`).classList.add("active");
+  if (page === "questions") renderQuestions();
+  if (page === "settings") { updateGasStatus(); updateStats(); document.getElementById("gas-url").value = getGasUrl(); }
+}
+
+// ============================================================
+// VOICE PAGE
+// ============================================================
+function renderVoiceTags() {
+  const el = document.getElementById("voice-tags");
+  el.innerHTML = VOICE_TAGS.map(t =>
+    `<div class="tag ${t===selectedVoiceTag?'selected':''}" onclick="selectTag('${t}')">${t}</div>`
+  ).join("");
+}
+
+function selectTag(t) { selectedVoiceTag = t; renderVoiceTags(); }
+
+function toggleVoice() {
+  if (voiceRecorder && voiceRecorder.state === "recording") {
+    voiceRecorder.stop();
+    return;
+  }
+  startVoiceRecording();
+}
+
+async function startVoiceRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    voiceRecorder = new MediaRecorder(stream, { mimeType: getSupportedMime() });
+    voiceChunks = [];
+    voiceRecStartTime = Date.now();
+    voiceHasAudio = false;
+
+    voiceRecorder.ondataavailable = (e) => { if (e.data.size > 0) voiceChunks.push(e.data); };
+    voiceRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      clearInterval(voiceTimerInterval);
+      voiceHasAudio = voiceChunks.length > 0;
+      document.getElementById("voice-btn").classList.remove("recording");
+      document.getElementById("voice-btn").textContent = "🎙";
+      document.getElementById("voice-status").textContent = voiceHasAudio ? "録音完了 — 保存してください" : "タップして録音開始";
+      document.getElementById("voice-timer").classList.remove("rec");
+    };
+
+    voiceRecorder.start(1000);
+    document.getElementById("voice-btn").classList.add("recording");
+    document.getElementById("voice-btn").textContent = "⏹";
+    document.getElementById("voice-status").textContent = "録音中...";
+    document.getElementById("voice-timer").classList.add("rec");
+
+    voiceTimerInterval = setInterval(() => {
+      document.getElementById("voice-timer").textContent = fmtTimer(Date.now() - voiceRecStartTime);
+    }, 500);
+  } catch (e) {
+    alert("マイクのアクセスを許可してください");
+  }
+}
+
+async function saveVoiceMemo() {
+  const text = document.getElementById("voice-text").value.trim();
+  if (!text && !voiceHasAudio) { showToast("テキストか音声を入力してください"); return; }
+
+  const ts = new Date().toISOString();
+
+  if (text) {
+    const entry = { id: `voice_text_${Date.now()}`, questionId: "voice-memo", type: "text",
+      data: text, tag: selectedVoiceTag, timestamp: ts, synced: false };
+    await dbAdd(entry);
+    syncToGas(entry);
+  }
+
+  if (voiceHasAudio && voiceChunks.length > 0) {
+    const blob = new Blob(voiceChunks, { type: getSupportedMime() });
+    const b64 = await blobToBase64(blob);
+    const entry = { id: `voice_audio_${Date.now()}`, questionId: "voice-memo", type: "audio",
+      data: b64, tag: selectedVoiceTag, timestamp: ts, synced: false };
+    await dbAdd(entry);
+    syncToGas(entry);
+  }
+
+  // Reset
+  document.getElementById("voice-text").value = "";
+  voiceChunks = [];
+  voiceHasAudio = false;
+  document.getElementById("voice-timer").textContent = "00:00";
+  document.getElementById("voice-timer").classList.remove("rec");
+  document.getElementById("voice-status").textContent = "タップして録音開始";
+
+  showToast("保存しました");
+  renderVoiceHistory();
+}
+
+async function renderVoiceHistory() {
+  const all = await dbGetAll();
+  const voiceMemos = all.filter(r => r.questionId === "voice-memo").reverse().slice(0, 20);
+  const el = document.getElementById("voice-history");
+  if (!voiceMemos.length) { el.innerHTML = ""; return; }
+
+  el.innerHTML = `<h3>最近のつぶやき</h3>` + voiceMemos.map(r => {
+    const time = new Date(r.timestamp).toLocaleString("ja-JP", { month:"short", day:"numeric", hour:"2-digit", minute:"2-digit" });
+    const icon = r.type === "audio" ? "🔊" : "📝";
+    const preview = r.type === "text" ? r.data.slice(0, 60) : "音声メモ";
+    const tag = r.tag || "";
+    return `<div class="voice-entry">
+      <div class="ve-icon">${icon}</div>
+      <div class="ve-body"><div class="ve-tag">${tag}</div><div class="ve-text">${preview}</div></div>
+      <div class="ve-time">${time}</div>
+    </div>`;
+  }).join("");
+}
+
+// ============================================================
+// QUESTIONS PAGE
+// ============================================================
+async function renderQuestions() {
+  const all = await dbGetAll();
+  const answeredIds = new Set(all.filter(r => r.questionId !== "voice-memo").map(r => r.questionId));
+  const cats = [...new Set(QUESTIONS.map(q => q.category))];
+
+  // Pending counts
+  const pendingByCat = {};
+  cats.forEach(c => pendingByCat[c] = 0);
+  QUESTIONS.forEach(q => { if (!answeredIds.has(q.id)) pendingByCat[q.category]++; });
+  const totalPending = QUESTIONS.filter(q => !answeredIds.has(q.id)).length;
+
+  // Tabs
+  document.getElementById("q-tabs").innerHTML = `
+    <div class="q-tab ${activeQCategory==='all'?'active':''}" onclick="setQCat('all')">
+      全て ${totalPending?`<span class="q-badge">${totalPending}</span>`:''}
+    </div>` + cats.map(c => `
+    <div class="q-tab ${activeQCategory===c?'active':''}" onclick="setQCat('${c}')">
+      ${c} ${pendingByCat[c]?`<span class="q-badge">${pendingByCat[c]}</span>`:''}
+    </div>`).join("");
+
+  // Filter & sort
+  const filtered = activeQCategory === "all" ? QUESTIONS : QUESTIONS.filter(q => q.category === activeQCategory);
+  const priOrd = { high:0, mid:1, low:2 };
+  const sorted = [...filtered].sort((a,b) => {
+    const aa = answeredIds.has(a.id)?1:0, bb = answeredIds.has(b.id)?1:0;
+    if (aa !== bb) return aa - bb;
+    return (priOrd[a.priority]||1) - (priOrd[b.priority]||1);
+  });
+
+  // Cards
+  const cardsEl = document.getElementById("q-cards");
+  cardsEl.innerHTML = sorted.map(q => {
+    const resps = all.filter(r => r.questionId === q.id);
+    const isAns = resps.length > 0;
+    const latest = resps[resps.length - 1];
+    const priLabel = {high:"重要",mid:"中",low:"低"}[q.priority];
+    const priClass = {high:"pri-high",mid:"pri-mid",low:"pri-low"}[q.priority];
+    const isRec = cardRecId === q.id;
+
+    let ansHtml = "";
+    if (isAns) {
+      const r = latest;
+      const tl = r.type==="audio"?"🎙 音声":"📝 テキスト";
+      const tm = new Date(r.timestamp).toLocaleString("ja-JP",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+      const pv = r.type==="text"?r.data.slice(0,80):"音声メモ";
+      ansHtml = `<div class="card-answer"><div class="ans-type">${tl} — ${tm}</div>${pv}</div>`;
+    }
+
+    return `<div class="card ${isAns?'answered':''}" id="card-${q.id}">
+      <div class="card-header">
+        <div class="card-q">${q.question}</div>
+        <div class="card-pri ${priClass}">${priLabel}</div>
+      </div>
+      <div class="card-ctx">${q.context}</div>
+      ${ansHtml}
+      <textarea class="card-input" id="inp-${q.id}" rows="2" placeholder="${isAns?'追加回答...':'回答...'}"></textarea>
+      ${isRec?'<div class="rec-info"><div class="rec-dot"></div>録音中 <span id="ctimer-'+q.id+'">00:00</span></div>':''}
+      <div class="card-actions">
+        <button class="btn btn-mic2 ${isRec?'recording':''}" onclick="toggleCardRec('${q.id}')">${isRec?'⏹':'🎙'}</button>
+        <button class="btn btn-send" id="sbtn-${q.id}" onclick="submitCard('${q.id}')" disabled>送信</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  // Input listeners
+  sorted.forEach(q => {
+    const inp = document.getElementById(`inp-${q.id}`);
+    const btn = document.getElementById(`sbtn-${q.id}`);
+    if (inp && btn) inp.addEventListener("input", () => { btn.disabled = !inp.value.trim(); });
+  });
+}
+
+function setQCat(c) { activeQCategory = c; renderQuestions(); }
+
+async function submitCard(qid) {
+  const inp = document.getElementById(`inp-${qid}`);
+  const text = inp.value.trim();
+  if (!text) return;
+  const entry = { id:`q_${qid}_${Date.now()}`, questionId:qid, type:"text",
+    data:text, timestamp:new Date().toISOString(), synced:false };
+  await dbAdd(entry);
+  syncToGas(entry);
+  inp.value = "";
+  showToast("保存しました");
+  renderQuestions();
+}
+
+async function toggleCardRec(qid) {
+  if (cardRecId === qid) { if (cardRecorder) cardRecorder.stop(); return; }
+  if (cardRecId) { if (cardRecorder) cardRecorder.stop(); }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    cardRecorder = new MediaRecorder(stream, { mimeType: getSupportedMime() });
+    cardChunks = [];
+    cardRecId = qid;
+    cardRecStart = Date.now();
+
+    cardRecorder.ondataavailable = (e) => { if (e.data.size > 0) cardChunks.push(e.data); };
+    cardRecorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      clearInterval(cardTimerInterval);
+      if (cardChunks.length > 0) {
+        const blob = new Blob(cardChunks, { type: getSupportedMime() });
+        const b64 = await blobToBase64(blob);
+        const entry = { id:`q_${qid}_audio_${Date.now()}`, questionId:qid, type:"audio",
+          data:b64, timestamp:new Date().toISOString(), synced:false };
+        await dbAdd(entry);
+        syncToGas(entry);
+        showToast("音声メモを保存しました");
+      }
+      cardRecId = null;
+      renderQuestions();
+    };
+
+    cardRecorder.start(1000);
+    renderQuestions();
+    cardTimerInterval = setInterval(() => {
+      const el = document.getElementById(`ctimer-${qid}`);
+      if (el) el.textContent = fmtTimer(Date.now() - cardRecStart);
+    }, 500);
+  } catch (e) {
+    alert("マイクのアクセスを許可してください");
+    cardRecId = null;
+  }
+}
+
+// ============================================================
+// Settings
+// ============================================================
+async function updateStats() {
+  const all = await dbGetAll();
+  document.getElementById("stats-text").textContent = all.filter(r=>r.type==="text").length + "件";
+  document.getElementById("stats-audio").textContent = all.filter(r=>r.type==="audio").length + "件";
+  document.getElementById("stats-unsynced").textContent = all.filter(r=>!r.synced).length + "件";
+}
+
+async function downloadExport() {
+  const all = await dbGetAll();
+  const data = { exportedAt: new Date().toISOString(), entries: all.map(r => ({
+    ...r, data: r.type==="audio" ? `[audio:${Math.round(r.data.length/1024)}KB]` : r.data
+  }))};
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `itolog_export_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+async function clearAllData() {
+  if (!confirm("全データを削除しますか？この操作は取り消せません。")) return;
+  await dbClear();
+  showToast("全データを削除しました");
+  renderVoiceHistory();
+  updateStats();
+}
+
+// ============================================================
+// Helpers
+// ============================================================
+function fmtTimer(ms) {
+  const s = Math.floor(ms/1000);
+  return `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+}
+
+function blobToBase64(blob) {
+  return new Promise(resolve => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result.split(",")[1]);
+    r.readAsDataURL(blob);
+  });
+}
+
+function getSupportedMime() {
+  if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) return "audio/webm;codecs=opus";
+  if (MediaRecorder.isTypeSupported("audio/mp4")) return "audio/mp4";
+  return "audio/webm";
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+// Export API for Claude Code
+window.itoLogExport = async () => await dbGetAll();
+
+// ============================================================
+// Init
+// ============================================================
+const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbw52itXdWGxQyNXobHVUCabbI7IXYXIgPfnhXGBEs7JDUqjDOTArE_4ChhJVCbnZwUw/exec";
+
+(async () => {
+  // GAS URLが未設定なら自動セット
+  if (!localStorage.getItem("gasUrl")) {
+    localStorage.setItem("gasUrl", DEFAULT_GAS_URL);
+  }
+  await initDB();
+  renderVoiceTags();
+  renderVoiceHistory();
+})();
+</script>
+</body>
+</html>
