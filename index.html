@@ -582,15 +582,17 @@ async function syncToGas(entry) {
   const url = getGasUrl();
   if (!url) return false;
   try {
+    const loc = entry.location;
     const payload = {
       id: entry.id,
       questionId: entry.questionId,
       type: entry.type,
       timestamp: entry.timestamp,
       tag: entry.tag || "",
-      // テキストはそのまま、音声はサイズだけ
       text: entry.type === "text" ? entry.data : "",
       audioBase64: entry.type === "audio" ? entry.data : "",
+      lat: loc ? loc.lat : "",
+      lng: loc ? loc.lng : "",
     };
     await fetch(url, {
       method: "POST",
@@ -692,7 +694,7 @@ async function saveVoiceMemo() {
 
   if (text) {
     const entry = { id: `voice_text_${Date.now()}`, questionId: "voice-memo", type: "text",
-      data: text, tag: selectedVoiceTag, timestamp: ts, synced: false };
+      data: text, tag: selectedVoiceTag, timestamp: ts, location: lastLocation, synced: false };
     await dbAdd(entry);
     syncToGas(entry);
   }
@@ -701,7 +703,7 @@ async function saveVoiceMemo() {
     const blob = new Blob(voiceChunks, { type: getSupportedMime() });
     const b64 = await blobToBase64(blob);
     const entry = { id: `voice_audio_${Date.now()}`, questionId: "voice-memo", type: "audio",
-      data: b64, tag: selectedVoiceTag, timestamp: ts, synced: false };
+      data: b64, tag: selectedVoiceTag, timestamp: ts, location: lastLocation, synced: false };
     await dbAdd(entry);
     syncToGas(entry);
   }
@@ -819,7 +821,7 @@ async function submitCard(qid) {
   const text = inp.value.trim();
   if (!text) return;
   const entry = { id:`q_${qid}_${Date.now()}`, questionId:qid, type:"text",
-    data:text, timestamp:new Date().toISOString(), synced:false };
+    data:text, timestamp:new Date().toISOString(), location: lastLocation, synced:false };
   await dbAdd(entry);
   syncToGas(entry);
   inp.value = "";
@@ -846,7 +848,7 @@ async function toggleCardRec(qid) {
         const blob = new Blob(cardChunks, { type: getSupportedMime() });
         const b64 = await blobToBase64(blob);
         const entry = { id:`q_${qid}_audio_${Date.now()}`, questionId:qid, type:"audio",
-          data:b64, timestamp:new Date().toISOString(), synced:false };
+          data:b64, timestamp:new Date().toISOString(), location: lastLocation, synced:false };
         await dbAdd(entry);
         syncToGas(entry);
         showToast("音声メモを保存しました");
@@ -896,6 +898,32 @@ async function clearAllData() {
   renderVoiceHistory();
   updateStats();
 }
+
+// ============================================================
+// Location
+// ============================================================
+let lastLocation = null;
+
+function updateLocation() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      lastLocation = {
+        lat: Math.round(pos.coords.latitude * 10000) / 10000,
+        lng: Math.round(pos.coords.longitude * 10000) / 10000,
+        accuracy: Math.round(pos.coords.accuracy),
+      };
+    },
+    () => { /* 拒否されても静かに無視 */ },
+    { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 }
+  );
+}
+
+// 起動時とページ表示時に位置を更新
+updateLocation();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) updateLocation();
+});
 
 // ============================================================
 // Helpers
